@@ -14,11 +14,9 @@ works as before.
 
 ## Status
 
-- **Written for OPNsense 26.7.** An earlier version of these pages runs on a 26.7 box,
-  installed with install.sh, including hiding the console's mouse pointer; the current
-  layout has so far run only against [dev/preview.py](dev/preview.py)'s pretend box.
-  Every source it reads was checked against FreeBSD's and OPNsense's source for 26.7, and
-  [dev/checks.py](dev/checks.py) covers cases a box rarely shows.
+- **Tested on OPNsense 26.7** (26.7.10), installed with install.sh. Every source it
+  reads was checked against FreeBSD's and OPNsense's source for 26.7 and then read on a
+  running box, and [dev/checks.py](dev/checks.py) covers cases a box rarely shows.
   [on-box-checks.md](on-box-checks.md) lists what to check on a new box.
 - The networks, devices, addresses, and numbers in the mockups and examples are a
   made-up example household.
@@ -297,10 +295,11 @@ color is a setting.
   one to five minutes. OPNsense's own settings are read every five minutes and when page
   5 opens. A second thread runs the slower sources, so the clock and keys never wait on
   them. The script redraws only the characters that changed, so it doesn't flicker.
-- **Load:** expected to be small, but not yet measured (check 13 in
+- **Load:** 21 seconds of processor time over 30 minutes (about 1.2% of one core) and
+  31 MB of memory, measured on a box with little traffic through it (check 13 in
   [on-box-checks.md](on-box-checks.md)). Each second it runs two short commands and
   reads only the new lines of the firewall log. The heaviest read, the connection list,
-  runs every 5 seconds.
+  runs every 5 seconds and grows with the number of open connections.
 - **Resolution:** the text grid assumes the box's firmware sets the screen to 1024x600 at
   boot. `grep -i 'VT(' /var/run/dmesg.boot` on the box shows what it actually picked. If
   the screen is smaller than 85 x 25 characters, the script says so on the screen and in
@@ -350,9 +349,10 @@ It only reads from OPNsense, apart from these:
 
 ## Data the script reads on the box
 
-"Checked" means the source was confirmed in OPNsense's or FreeBSD's code (26.7), or tried
-on a running box. The rest are standard FreeBSD tools whose output the script parses as
-documented, still to try on a box.
+Every source below was read on a running OPNsense 26.7 box (check 5 in
+[on-box-checks.md](on-box-checks.md)), apart from two that box doesn't use: Kea's lease
+file and `df` (for a box without ZFS). "Checked" marks where the format was also
+confirmed in OPNsense's or FreeBSD's code (26.7), or a detail tried on the box.
 
 ### Internet
 - Up or down, gateway delay, and packet loss: OPNsense's gateway monitor, dpinger, which

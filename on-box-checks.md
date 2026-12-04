@@ -115,10 +115,11 @@ again: `./install.sh --remove DESTINATION`.
     ```
 
     Pass: plausible values everywhere, device names from DHCP, and a dash only where a
-    source has nothing yet. Page 3's noisiest devices, once a logged block rule has
-    stopped something, are the house's devices (or "other devices"), never an internet
-    address, and each line of its feed says where the device tried to go and what for.
-    Page 5 prints once per network.
+    source has nothing yet. Page 4's DNS lines always show a dash here: `--print`
+    samples for 6 seconds, and DNS is read every 10. Page 3's noisiest devices, once a
+    logged block rule has stopped something, are the house's devices (or "other devices"),
+    never an internet address, and each line of its feed says where the device tried to go
+    and what for. Page 5 prints once per network.
 
 11. **The keys, at the screen.** Pass: left and right flip through all five pages and
     the footer says it is holding; up and down on page 5 choose the network; after a
@@ -140,14 +141,15 @@ again: `./install.sh --remove DESTINATION`.
     minutes:
 
     ```sh
-    ps -o pid,nice,etime,time,rss,command -p "$(pgrep -f console_display.py | head -1)"
-    top -b -o cpu 15 | head -25
+    sudo ps -o pid,nice,etime,time,rss,command -p "$(sudo pgrep -f 'python3 .*console_display.py' | head -1)"
+    sudo top -b -o cpu 15 | head -25
     ```
 
-    Pass: `NI` is 20; processor time (TIME) under 2% of the elapsed time (ELAPSED), so
-    under 18 seconds after 15 minutes; RSS under 60 MB (in KB in that column). Report
-    the actual numbers and check 5's per-source times either way: the README calls the
-    load "not yet measured".
+    Both use sudo because a box with `security.bsd.see_other_uids` at 0 hides root's
+    processes from other users. Pass: `NI` is 20; processor time (TIME) under 2% of the
+    elapsed time (ELAPSED), so under 18 seconds after 15 minutes; RSS under 60 MB (in KB
+    in that column). For comparison, the README's "Load" figures came from a box with
+    little traffic through it.
 
 14. **How long closed connections stay in the connection table.** The display samples
     the table every 5 seconds and adds each connection's growth to its device; a
@@ -194,7 +196,7 @@ again: `./install.sh --remove DESTINATION`.
 17. **Restarts.**
 
     ```sh
-    sudo pkill -f console_display.py; sleep 40; pgrep -f console_display.py
+    sudo pkill -f console_display.py; sleep 40; sudo pgrep -f 'python3 .*console_display.py'
     ```
 
     Pass: with the display showing, the screen moves to the console menu, then a process
