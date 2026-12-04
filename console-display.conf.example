@@ -1,0 +1,162 @@
+# Settings for the console display: what the box can't tell it. Everything else (the
+# networks and their addresses, VLANs, DHCP, rules, tunnels) comes from OPNsense itself.
+#
+# This example is the README's made-up household. Give the box's own copy to install.sh,
+# which checks it before installing it as /usr/local/etc/console-display.conf. To check
+# a copy on its own: python3 console_display.py --check-settings FILE
+#
+# Format: sections in [brackets], one "key = value" per line, and comments on their own
+# lines starting with #. Unknown sections and keys are refused, so a typo doesn't pass
+# silently. Every section and key is optional.
+
+
+[display]
+# The internet connection's speed in Mb/s, for the scale of page 1's network bars: 1 or
+# more. Default: 1000 each way.
+link_down = 1000
+link_up = 1000
+
+# The NVMe drive whose temperature and wear page 4 shows. Default: nvme0. "none" leaves
+# the line off, for a box without one.
+#drive = nvme0
+
+# The internet gateway's name in OPNsense (System > Gateways), whose monitor gives page 1
+# its delay and loss. Default: the gateway configured on WAN, or else the monitored one
+# whose name starts with WAN (such as WAN_DHCP).
+#wan_gateway = WAN_DHCP
+
+
+[rules]
+# Rules are named by UUID. The API lists each rule with its UUID
+# (/api/firewall/filter/search_rule), and so does `pfctl -vsr`, where the UUID is each
+# rule's label.
+
+# The WAN block rule that logs only new TCP connection attempts: page 2 counts each line
+# it logs as a probe. Without it, page 2 shows no probes.
+probes = 00000000-0000-4000-8000-000000000001
+
+# Kill switches: the block rules that stop a network's traffic leaving outside its VPN
+# tunnel. When one stops anything, the tunnel shows as down. They must not log (a logging
+# one records every destination while the tunnel is down). One UUID per line, each line
+# after the first indented.
+kill_switches =
+    00000000-0000-4000-8000-000000000002
+    00000000-0000-4000-8000-000000000003
+
+
+# One section per network, in the order the pages show them; networks left out follow
+# in OPNsense's order, in gray. The pages have room for eight (page 5 scrolls through
+# more). The section's name matches the network's description in OPNsense (Interfaces >
+# Assignments), or its internal name such as opt2, ignoring capitals.
+#
+#   name   what the pages call it. Default: the section's name as written here.
+#   color  orange, purple, teal, gray, red, green, yellow, blue, pink, cyan, or white
+#          (the palette in README.md), or a slot number from 1 to 15. Default: gray.
+#   note   one line on what the network is for, for page 5 (about 60 characters fit).
+#          Page 5 lists the devices on it, so the note needn't.
+#   can_reach, reached_from
+#          page 5's two lists: what the network can reach, and which networks reach
+#          it. They describe the network's design in general: the internet, the other
+#          networks, and the firewall's services. Leave out exceptions for a single
+#          device or port, and device names; the rules hold those. One line each,
+#          indented, starting with + (shown with a check mark) or - (a cross), in the
+#          order page 5 shows them; broadest first reads best. reached_from lines are
+#          just network names. The can_reach column is as wide as its longest line on
+#          any network, and reached_from starts four spaces after it; when the two don't
+#          fit side by side, the can_reach lines are cut short. Page 5 shows these
+#          as written and doesn't check them against the firewall's rules, so change
+#          them whenever the design changes.
+#   hide   yes leaves the network off the pages. Default: no.
+
+[network home]
+color = blue
+note = the family's own trusted devices
+can_reach =
+    + the internet, through the VPN
+    + every other network
+    + the firewall's admin pages
+reached_from =
+    - the other networks
+
+[network media]
+color = pink
+note = entertainment, kept away from the computers
+can_reach =
+    + the internet, direct
+    - the other networks
+    + the firewall's DHCP, DNS, and time
+reached_from =
+    + home
+
+[network work]
+color = cyan
+note = work devices, kept apart from the family's
+can_reach =
+    + the internet, direct
+    - the other networks
+    + the firewall's DHCP, DNS, and time
+reached_from =
+    + home
+
+[network iot]
+color = green
+note = smart-home gadgets that only need the internet
+can_reach =
+    + the internet, direct
+    - the other networks
+    + the firewall's DHCP, DNS, and time
+reached_from =
+    + home
+
+# OPNsense keeps only letters, digits, and underscores in a description, so this network
+# is LOCALONLY there.
+[network LOCALONLY]
+name = local-only
+color = yellow
+note = devices that must never reach the internet
+can_reach =
+    - the internet
+    - the other networks
+    + the firewall's DHCP, DNS, and time
+reached_from =
+    + home
+
+[network lab]
+color = teal
+note = home servers: storage, media, and camera recordings
+can_reach =
+    + the internet, through the VPN abroad
+    - the other networks
+    + the firewall's DHCP, DNS, and time
+reached_from =
+    + home
+
+[network guest]
+color = purple
+note = visitors' devices
+can_reach =
+    + the internet, direct
+    - the other networks
+    + the firewall's DHCP, DNS, and time
+reached_from =
+    + home
+
+[network mgmt]
+color = gray
+note = managing the firewall and switches
+can_reach =
+    - the internet
+    - the other networks
+reached_from =
+    + home
+
+
+# One section per WireGuard tunnel, for the name page 1 gives it. The section's name
+# matches the tunnel's interface description in OPNsense or its device (wg0). Default:
+# the description, or else the device.
+
+[tunnel WG_US]
+name = VPN US
+
+[tunnel WG_ABROAD]
+name = VPN abroad

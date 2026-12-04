@@ -1,0 +1,27 @@
+#!/bin/sh
+# Starts the console display on the ninth console screen (Alt+F9). OPNsense runs this at
+# boot, from /usr/local/etc/rc.syshook.d/start/, and install.sh runs it after installing.
+# It stops a running copy first, so it is safe to run any time.
+
+PIDFILE=/var/run/console-display.pid
+SCRIPT=/usr/local/share/console-display/console_display.py
+
+if [ -f "${PIDFILE}" ]; then
+	pid=$(cat "${PIDFILE}")
+	kill "${pid}" 2>/dev/null
+	# Give it a few seconds to leave a note on its screen and let go of it.
+	i=0
+	while [ ${i} -lt 20 ] && kill -0 "${pid}" 2>/dev/null; do
+		sleep 0.5
+		i=$((i + 1))
+	done
+fi
+# The display switches the screen to itself only when this flag is missing, so that
+# daemon(8) restarting it after a crash doesn't pull the screen away from someone using
+# the console menu. A start from here is deliberate (boot or install), so it switches.
+rm -f /var/run/console-display.switched
+
+# daemon(8) runs it in the background and starts it again 30 seconds after it stops;
+# nice(1) gives it the lowest priority, so the firewall's own work always comes first.
+/usr/sbin/daemon -f -P "${PIDFILE}" -R 30 -t console-display \
+	/usr/bin/nice -n 20 /usr/local/bin/python3 "${SCRIPT}"

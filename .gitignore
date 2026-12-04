@@ -1,0 +1,8 @@
+# Local working notes, never published
+.claude/
+CLAUDE.md
+
+# Downloads and generated output (the Terminus source, the font, previews)
+.cache/
+__pycache__/
+*.pyc
