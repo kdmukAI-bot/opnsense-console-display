@@ -489,6 +489,15 @@ check("processor chart colored by load",
       [screen.cells[10][col][1] for col in range(6 + 36, 6 + 39)],
       [cd.GREEN, cd.YELLOW, cd.RED])
 
+# 29. A login from outside the house's networks shows its whole address; a long user
+# name is cut first.
+for user, want in (("claude", "claude, 198.51.100.157"),
+                   ("administrator", "adminis…, 198.51.100.157")):
+    live.last_login = (cd.datetime.datetime.fromtimestamp(start), user, "198.51.100.157")
+    screen = cd.page_box(live, start + 180, 10, False)
+    check(f"last login from outside, as {user}",
+          "".join(screen.cells[5][col][0] for col in range(59, 59 + 24)).rstrip(), want)
+
 print()
 print("FAILED: " + ", ".join(failures) if failures else "all passed")
 sys.exit(1 if failures else 0)

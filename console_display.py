@@ -2495,8 +2495,10 @@ def page_box(live, now, seconds_left, held):
             words = f"{user}, {when(at.timestamp(), now)}, {n.name}"
         else:
             # From outside the house's networks: the address matters more than the
-            # time, and there is no room for both.
-            words = f"{user} from {address}"
+            # time, and there is no room for both. A long user name is cut before the
+            # address is.
+            room = 24 - len(address) - 2
+            words = f"{fit(user, room)}, {address}" if room >= 3 else address
         status(5, "last login", (fit(words, 24), WHITE))
     else:
         status(5, "last login", ("none in the last week", WHITE))

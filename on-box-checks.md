@@ -102,8 +102,7 @@ again: `./install.sh --remove DESTINATION`.
    is sharp, bars and charts have no gaps or `?` boxes, and the ✓, ✗, ●, and arrows show.
 
 8. **The palette, at the screen.** Pass: the colors match the mockups in README.md (a
-   near-black background, a dark blue header band, a gray footer band). A photo is the
-   easiest report.
+   near-black background, a dark blue header band, a gray footer band).
 
 9. **The other console screens are unchanged, at the screen.** Press Alt+F1, then
    Alt+F9. Pass: Alt+F1 shows OPNsense's console menu in its usual small font with
