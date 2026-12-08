@@ -538,6 +538,7 @@ def morning(live, rng):
     speaker = live.devices[mac("opt4", 22)] = cd.Device(live.name_of(ip("opt4", 22)),
                                                         "opt4")
     speaker.up, speaker.down = 4.2e9, 0.3e9
+    live.net_internet["opt4"] = [speaker.down, speaker.up]     # page 1's split by network
 
 
 @contextlib.contextmanager

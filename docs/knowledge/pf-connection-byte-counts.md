@@ -16,8 +16,11 @@ counts every forwarded connection twice.
 
 The display counts only the inbound states. Each forwarded connection has exactly one,
 on the interface it arrived on. A connection between two of the house's networks also
-has one inbound state, on the starting device's network, and the display credits both
-ends from it: one device's upload is the other's download.
+has one inbound state, on the starting device's network. The display's device totals
+leave such connections out, since a device's upload there means what leaves the house,
+but its house-wide sampled total (what `--check` compares with the interfaces' counters)
+credits both ends from that one state: one device's upload is the other's download, as
+each interface's counters see it.
 
 ## How to read a state's line
 

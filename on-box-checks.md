@@ -158,14 +158,18 @@ again: `./install.sh --remove DESTINATION`.
 
     ```sh
     sudo pfctl -st
-    sudo /usr/local/bin/python3 /usr/local/share/console-display/console_display.py --check --seconds 300 | grep 'traffic in the sample'
+    sudo /usr/local/bin/python3 /usr/local/share/console-display/console_display.py --check --seconds 300 | grep 'in the sample'
     ```
 
     Pass: `tcp.closing`, `tcp.finwait`, `tcp.closed`, `udp.single`, `udp.multiple`, and
-    `other.single` are each 10 s or more; and in the 5-minute sample the devices' share
-    of the networks' traffic is 80% or more each way. Report the timeouts, the
-    `adaptive.start` and `adaptive.end` lines (above `adaptive.start` connections, pf
-    shortens every timeout), and both percentages.
+    `other.single` are each 10 s or more; and in the 5-minute sample (the "traffic in
+    the sample" line) the connections' share of the networks' traffic is 80% or more
+    each way. Report the timeouts, the `adaptive.start` and `adaptive.end` lines (above
+    `adaptive.start` connections, pf shortens every timeout), and both percentages.
+    Also report the "internet in the sample" line's two percentages, the devices'
+    traffic with the internet against the internet port's counters. They have no pass
+    mark, since the firewall's own traffic and the tunnels' overhead keep them under
+    100%, but page 1 splits the day's internet totals by network in those shares.
 
 15. **Rule counters across an Apply, with "Keep counters" ticked** (Firewall > Settings >
     Advanced). Apply on the Rules page runs `configctl filter reload skip_alias`; this

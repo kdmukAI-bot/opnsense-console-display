@@ -498,6 +498,48 @@ for user, want in (("claude", "claude, 198.51.100.157"),
     check(f"last login from outside, as {user}",
           "".join(screen.cells[5][col][0] for col in range(59, 59 + 24)).rstrip(), want)
 
+# 30. A device's totals count only its traffic with the internet. A stream between two of
+# the house's devices, a lookup at the firewall, and a discovery broadcast to a group
+# address credit no device, though the sampled total that --check compares with the
+# networks' counters still takes them in. A connection started from the internet credits
+# the device it reached.
+live = cd.Live(object(), cd.Settings(), log_failures=False)
+live.model = model([])
+states = [("web", "93.184.216.34", "<-", "10.0.10.5", 100, 1000),
+          ("stream", "10.0.20.5", "<-", "10.0.10.6", 50, 8000),
+          ("lookup", "10.0.20.1", "<-", "10.0.20.5", 60, 120),
+          ("discovery", "224.0.0.251", "<-", "10.0.20.5", 300, 0),
+          ("from outside", "10.0.30.5", "<-", "198.51.100.7", 200, 3000)]
+live.count_devices([s[:4] + (0, 0) for s in states], 0.0)
+live.count_devices(states, 5.0)
+check("only traffic with the internet credited to devices",
+      dict((key, (d.down, d.up)) for key, d in live.devices.items()),
+      dict([("10.0.10.5", (1000, 100)), ("10.0.30.5", (200, 3000))]))
+check("sampled total takes in traffic inside the house", live.sampled, [9370, 11510])
+check("networks' traffic with the internet", live.net_internet,
+      dict([("opt1", [1000, 100]), ("opt3", [200, 3000])]))
+
+# 31. Page 1's totals for the day are the internet's, from its port's counters, split by
+# network in the shares from check 30. The IoT network's own port, busy with traffic
+# inside the house, adds nothing to either.
+live.counters.today["igc0"] = [5e9, 1e9]
+live.counters.today["vlan0.20"] = [9e9, 9e9]
+for key, color in (("opt1", cd.BLUE), ("opt2", cd.YELLOW), ("opt3", cd.PINK)):
+    live.model.by_key(key).color = color
+screen = cd.page_traffic(live, start, 10, False)
+colors = [cd.BLUE, cd.PINK]
+for row, arrow, want in ((21, "↓", "5.0"), (22, "↑", "1.0")):
+    check(f"today's {arrow} total is the internet port's",
+          "".join(screen.cells[row][col][0] for col in range(47, 57)),
+          f"{arrow}   {want} GB")
+    check(f"today's {arrow} split only among networks with internet traffic",
+          sorted(set(screen.cells[row][col][1] for col in range(58, cd.RIGHT))),
+          sorted(colors))
+live.day = (2000, 1, 1)
+live.roll_day(time.time())
+check("sampled totals empty after midnight", (live.sampled, live.net_internet),
+      ([0, 0], dict()))
+
 print()
 print("FAILED: " + ", ".join(failures) if failures else "all passed")
 sys.exit(1 if failures else 0)

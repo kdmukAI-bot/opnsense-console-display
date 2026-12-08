@@ -105,11 +105,13 @@ VPN tunnels (one exiting in the US, one abroad) beside them. Below: the internet
 last hour, download standing above the middle and upload hanging below it, each on its own
 scale, with the hour's average and peak; and each network's rates, with a thin bar for
 its download (on a log scale, so quiet networks still show). On the right: the five
-devices that uploaded the most today and the five that downloaded the most, each with its
-rate right now in small gray numbers, and below a line, today's totals as thin stacked
-bars, one color per network. Today's totals catch heavy use that builds up over the day,
-such as a device uploading all night, which a list of the busiest devices right now would
-miss. In the mockup, the kitchen speaker is that device.
+devices that uploaded the most to the internet today and the five that downloaded the
+most from it, each with its rate right now in small gray numbers, and below a line, the
+internet's totals for the day as thin stacked bars, split by network. Traffic inside the
+house stays off the lists and the totals: in the mockup, the cameras streaming to the
+recorder in lab aren't on them. The day's totals catch heavy use that builds up over the
+day, such as a device uploading all night, which a list of the busiest devices right now
+would miss. In the mockup, the kitchen speaker is that device.
 
 ### 2. Inbound
 
@@ -362,7 +364,8 @@ confirmed in OPNsense's or FreeBSD's code (26.7), or a detail tried on the box.
   (checked). Without a monitor, page 1 shows the WAN link's state from `ifconfig`.
 - Download and upload rate, and totals for the day: the WAN port's byte counters, from
   `netstat -ibn --libxo json` (field names checked), sampled each second. The script
-  keeps the daily totals itself.
+  keeps the daily totals itself, and page 1 splits them by network in the shares of the
+  devices' traffic with the internet (see "Each device's totals" below).
 
 ### VPN tunnels
 - Each WireGuard tunnel up or down, and how long ago it last checked in with its server:
@@ -381,15 +384,20 @@ confirmed in OPNsense's or FreeBSD's code (26.7), or a detail tried on the box.
   in the last minute, page 1 shows its tunnel down, in red.
 
 ### Per network
-- Rate each way and totals for the day: the same counters on each network's interface
-  (what the interface sends is the network's download).
+- Rate each way: the same counters on each network's interface (what the interface sends
+  is the network's download). Unlike the rest of page 1, these rates include traffic
+  inside the house, so they show how busy each network is.
 - Devices present: the ARP table (`arp -an`), which keeps an address for about 20 minutes
   after a device was last heard. Names come from the DHCP leases and reservations.
 - Each device's totals for the day: the firewall's connection table carries byte counts
   (`pfctl -vss`). The script samples it every 5 seconds and adds each connection's growth
-  to the house's devices at either end. pf tracks a connection through the firewall
-  twice, once as it comes in from the device's network and again as it leaves, so only
-  the inbound entries count (checked in pf's source; see
+  to the house's device at either end, when the other end is on the internet: not on one
+  of the house's networks, not the firewall, and not a broadcast or group address. So a
+  camera streaming to a recorder on another network counts toward neither, and a
+  device's upload is what leaves the house. The same sums, per network, split page 1's
+  totals for the day. pf tracks a connection through the firewall twice, once as it
+  comes in from the device's network and again as it leaves, so only the inbound entries
+  count (checked in pf's source; see
   [docs/knowledge/pf-connection-byte-counts.md](docs/knowledge/pf-connection-byte-counts.md)).
   A connection that closes stays in the table for pf's closed timeout, so its last bytes
   are still sampled; how much slips through anyway is check 14 in

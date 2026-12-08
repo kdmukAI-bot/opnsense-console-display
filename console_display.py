@@ -798,6 +798,19 @@ class Model:
                 return n
         return None
 
+    def on_internet(self, address):
+        """Whether an address is out on the internet: not on one of the house's networks,
+        not the firewall's own, and not a broadcast or group address, which stay nearby.
+        """
+        try:
+            ip = ipaddress.ip_address(address)
+        except ValueError:
+            return False
+        if address in self.firewall_addresses or self.network_of(address) is not None:
+            return False
+        return not (to_everyone(address, None) or ip.is_link_local or ip.is_loopback
+                    or ip.is_unspecified)
+
     def by_key(self, key):
         for n in self.all_networks:
             if n.key == key:
@@ -1159,7 +1172,7 @@ class Device:
     def __init__(self, name, network):
         self.name = name
         self.network = network
-        self.down = 0           # bytes today
+        self.down = 0           # bytes today, with the internet only
         self.up = 0
         self.rate_down = 0.0    # Mb/s, over the last sample
         self.rate_up = 0.0
@@ -1224,6 +1237,10 @@ class Live:
         self.connections = None     # inbound states: each connection once
         self.state_limit = None
         self.devices = dict()       # MAC or address -> Device
+        self.sampled = [0, 0]       # bytes today, down and up, credited to the house's
+                                    # devices from every connection, inside ones too
+        self.net_internet = dict()  # network key -> [down, up] bytes today, with the
+                                    # internet: page 1 splits the internet's totals by it
         self.arp = []
         self.leases = []
         self.known_macs = None
@@ -1330,6 +1347,8 @@ class Live:
             self.stopped_hours = [0] * 24
             self.stopped_by_device = collections.Counter()
             self.devices = dict()       # each comes back with its first traffic
+            self.sampled = [0, 0]
+            self.net_internet = dict()
         self.day = day
 
     # -- fast sources, each second -------------------------------------------------
@@ -1518,8 +1537,11 @@ class Live:
 
     def count_devices(self, states, now):
         """Add each connection's growth since the last sample to the house's devices at
-        either end. Only inbound connections count: each connection through the firewall
-        is tracked once on the way in and again on the way out.
+        either end, when the other end is on the internet: a device's upload is what
+        leaves the house. Traffic between two of the house's devices, or with the firewall
+        itself, counts only in the house-wide sampled total, which --check compares with
+        the networks' counters. Only inbound connections count: each connection through
+        the firewall is tracked once on the way in and again on the way out.
         """
         model = self.model
         previous = self.states
@@ -1539,10 +1561,15 @@ class Live:
                 if d0 < 0 or d1 < 0:
                     d0, d1 = b0, b1
             # The right side started the connection: it sent b0 and received b1.
-            for address, sent, received in ((right, d0, d1), (left, d1, d0)):
+            for address, other, sent, received in ((right, left, d0, d1),
+                                                   (left, right, d1, d0)):
                 if address in model.firewall_addresses:
                     continue
                 if model.network_of(address) is None:
+                    continue
+                self.sampled[0] += received
+                self.sampled[1] += sent
+                if not model.on_internet(other):
                     continue
                 g = growth[address]
                 g[0] += received
@@ -1567,6 +1594,9 @@ class Live:
             d.network = network.key
             d.down += down
             d.up += up
+            t = self.net_internet.setdefault(network.key, [0, 0])
+            t[0] += down
+            t[1] += up
             d.rate_down = down * 8 / seconds / 1e6
             d.rate_up = up * 8 / seconds / 1e6
         # A device that keeps changing its MAC address would add a device each time.
@@ -1819,6 +1849,11 @@ class Live:
     def net_today(self, n):
         total = self.counters.today.get(n.device)
         return (total[1], total[0]) if total else (0, 0)
+
+    def wan_today(self):
+        """(down, up) bytes today on the internet's port: what it receives is download."""
+        total = self.counters.today.get(self.model.wan_device)
+        return (total[0], total[1]) if total else (0, 0)
 
     def devices_on(self, n):
         return len(set(mac for ip, mac, iface in self.arp if iface == n.device))
@@ -2309,9 +2344,12 @@ def page_traffic(live, now, seconds_left, held):
         s.put(row, col, (f" {rate(rates[0] if rates else None):>5} ↓", WHITE),
               (f" {rate(rates[1] if rates else None):>5} ↑", WHITE), end=46)
 
-    totals = [(live.net_today(n), n.color) for n in live.model.networks]
-    total_down = sum(t[0] for t, _ in totals)
-    total_up = sum(t[1] for t, _ in totals)
+    # Today's totals are the internet's, from its port's counters, split by network in
+    # the shares of the devices' traffic with the internet. The networks' own counters
+    # would add traffic inside the house, and count it twice between two networks.
+    total_down, total_up = live.wan_today()
+    totals = [(live.net_internet.get(n.key, (0, 0)), n.color)
+              for n in live.model.networks]
     s.put(20, 47, ("─" * (RIGHT - 47), TRACK))     # today's totals by network below
     col = s.put(21, 47, ("↓ ", GREEN), (f"{gb(total_down):>5} GB ", WHITE))
     stacked(s, 21, col, RIGHT - col, [(t[0], c) for t, c in totals])
@@ -2966,17 +3004,28 @@ def run_check(args):
           f"{len(model.counted_blocks)} counted from their counters")
     print(f"  connections: {live.connections} open, {live.state_count} table entries, "
           f"limit {live.state_limit}; {len(live.devices)} devices with traffic")
-    # Per-device totals come from connection samples, network totals from interface
-    # counters; the gap is traffic on connections that came and went between samples.
+    # The connections' totals come from samples of the connection table, the networks'
+    # from interface counters; the gap is traffic on connections that came and went
+    # between samples. Both count traffic inside the house. The devices' traffic with
+    # the internet, which page 1's split by network comes from, is set against the
+    # internet port's counters instead; the firewall's own traffic and the tunnels'
+    # overhead keep that share under 100%.
     net_down = sum(live.net_today(n)[0] for n in model.all_networks)
     net_up = sum(live.net_today(n)[1] for n in model.all_networks)
-    dev_down = sum(d.down for d in live.devices.values())
-    dev_up = sum(d.up for d in live.devices.values())
+    con_down, con_up = live.sampled
+    wan_down, wan_up = live.wan_today()
+    dev_down = sum(t[0] for t in live.net_internet.values())
+    dev_up = sum(t[1] for t in live.net_internet.values())
     if net_down or net_up:
         print(f"  traffic in the sample: networks {net_down / 1e6:.1f} MB down, "
-              f"{net_up / 1e6:.1f} MB up; devices {dev_down / 1e6:.1f} MB down "
-              f"({dev_down / max(net_down, 1) * 100:.0f}%), {dev_up / 1e6:.1f} MB up "
-              f"({dev_up / max(net_up, 1) * 100:.0f}%)")
+              f"{net_up / 1e6:.1f} MB up; connections {con_down / 1e6:.1f} MB down "
+              f"({con_down / max(net_down, 1) * 100:.0f}%), {con_up / 1e6:.1f} MB up "
+              f"({con_up / max(net_up, 1) * 100:.0f}%)")
+    if wan_down or wan_up:
+        print(f"  internet in the sample: {wan_down / 1e6:.1f} MB down, "
+              f"{wan_up / 1e6:.1f} MB up; devices {dev_down / 1e6:.1f} MB down "
+              f"({dev_down / max(wan_down, 1) * 100:.0f}%), {dev_up / 1e6:.1f} MB up "
+              f"({dev_up / max(wan_up, 1) * 100:.0f}%)")
     print(f"  leases: {len(live.leases)}; ARP entries: {len(live.arp)}; known devices: "
           f"{len(live.known_macs or ())} (not written in check mode)")
     print(f"  processor: {live.cpu if live.cpu is None else round(live.cpu, 1)}%, "
